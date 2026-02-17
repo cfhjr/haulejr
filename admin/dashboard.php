@@ -2,7 +2,7 @@
 session_start();
 
 /* ================= DATABASE ================= */
-$conn = new mysqli("localhost","root","","stream");
+$conn = new mysqli("localhost","root","","cfhstreaming");
 if($conn->connect_error) die("DB Error");
 
 /* ================= AUTH ================= */
@@ -71,7 +71,7 @@ body{
     width:270px;
     height:100vh;
     position:fixed;
-    background:linear-gradient(180deg,#020617,#0f172a);
+    background:linear-gradient(180deg,darkblue,#0f172a);
     padding:30px 0;
     box-shadow:4px 0 25px rgba(0,0,0,.25);
 }
@@ -90,7 +90,7 @@ body{
     border-left:4px solid transparent;
 }
 .sidebar a:hover{
-    background:rgba(255,255,255,.08);
+    background:purple;
     color:#fff;
     border-left-color:#22d3ee;
 }

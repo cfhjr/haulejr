@@ -3,7 +3,7 @@ error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
 /* ================= DATABASE ================= */
-$conn = new mysqli("localhost", "root", "", "stream");
+$conn = new mysqli("localhost", "root", "", "cfhstreaming");
 if ($conn->connect_error) die("Database connection failed");
 
 $msg = "";

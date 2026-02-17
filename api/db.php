@@ -2,7 +2,7 @@
 $host = "localhost";
 $user = "root";
 $pass = "";
-$db   = "stream";
+$db   = "cfhstreaming";
 
 $conn = new mysqli($host, $user, $pass, $db);
 

@@ -1,11 +1,27 @@
 <?php
 session_start();
+ini_set('display_errors', 1);
+ini_set('display_startup_errors', 1);
+error_reporting(E_ALL);
+
+/* 🔒 Protect page */
+if (!isset($_SESSION["user"])) {
+    header("Location: ../login.php");
+    exit;
+}
+
+$user = $_SESSION["user"];
+
+/* ================= DATABASE CONNECTION ================= */
+$conn = new mysqli("localhost", "root", "", "cfhstreaming");
+if ($conn->connect_error) {
+    die("Database connection failed: " . $conn->connect_error);
+}
 
 /* =====================================================
    🔴 VIDEO STREAMING (APPROVED FILES ONLY)
 ===================================================== */
 if (isset($_GET['stream'])) {
-
     $baseDir = "C:/xampp/htdocs/haule/uploads/videos/";
     $file = realpath($baseDir . basename($_GET['stream']));
 
@@ -43,21 +59,25 @@ if (isset($_GET['stream'])) {
     exit;
 }
 
-/* 🔒 Protect page */
-if (!isset($_SESSION["user"])) {
-    header("Location: ../login.php");
-    exit;
+/* ================= FETCH APPROVED VIDEOS ================= */
+$result = $conn->query("SELECT * FROM videos WHERE status='Approved' ORDER BY created_at DESC");
+$videos = [];
+if ($result) {
+    while ($row = $result->fetch_assoc()) {
+        $videos[] = [
+            'title' => $row['title'],
+            'description' => $row['description'],
+            'file_url' => $row['video_path']
+        ];
+    }
 }
-
-$user = $_SESSION["user"];
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>YouStream – Viewer</title>
+<title>CfH_Stream – Viewer</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<script src="../assets/js/app.js"></script>
 
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -75,14 +95,7 @@ body{
 .welcome b{display:block;color:#1e40af;font-weight:800}
 .logout{margin-top:auto;background:#2563eb;color:#fff;border:none;padding:12px;border-radius:10px;cursor:pointer;font-weight:600}
 .main{flex:1;height:90vh;display:flex;flex-direction:column;padding:12px;overflow:hidden}
-.scroll-top{background:linear-gradient(135deg,#2563eb,#60a5fa);color:#fff;padding:10px 0;border-radius:14px;font-weight:700;margin-bottom:10px}
-.scroll-text{white-space:nowrap;display:inline-block;padding-left:100%;animation:scroll-x 18s linear infinite}
-@keyframes scroll-x{from{transform:translateX(0)}to{transform:translateX(-100%)}}
-.video-wrap{position:relative;flex:1;padding:36px 52px;overflow:hidden}
-.scroll-left,.scroll-right{position:absolute;top:0;bottom:0;width:34px;background:linear-gradient(180deg,#2563eb,#60a5fa);border-radius:14px;color:#fff;display:flex;justify-content:center}
-.scroll-left{left:0}.scroll-right{right:0}
-.scroll-vertical{writing-mode:vertical-rl;animation:scroll-y 14s linear infinite}
-@keyframes scroll-y{from{transform:translateY(100%)}to{transform:translateY(-100%)}}
+
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:24px}
 .card{background:#fff;border-radius:16px;padding:12px;cursor:pointer;box-shadow:0 12px 30px rgba(0,0,0,.08);transition:.25s}
 .card:hover{transform:translateY(-6px);box-shadow:0 20px 45px rgba(0,0,0,.12)}
@@ -100,7 +113,6 @@ body{
 video{width:100%;aspect-ratio:16/9;background:#000;border-radius:14px}
 </style>
 </head>
-
 <body>
 
 <aside class="sidebar">
@@ -115,12 +127,8 @@ video{width:100%;aspect-ratio:16/9;background:#000;border-radius:14px}
 </aside>
 
 <main class="main">
-<div class="scroll-top"><div class="scroll-text">🎬 Approved Videos • HD Streaming • YouStream 🚀</div></div>
 
 <div class="video-wrap">
-<div class="scroll-left"><div class="scroll-vertical">APPROVED •</div></div>
-<div class="scroll-right"><div class="scroll-vertical">WATCH •</div></div>
-
 <div id="videos" class="grid"></div>
 <p id="empty" style="display:none;">No approved videos available</p>
 </div>
@@ -151,17 +159,14 @@ const mDesc = document.getElementById("mDesc");
 
 const perPage = 8;
 let currentPage = 1;
-let allVideos = [];
+let allVideos = <?php echo json_encode($videos); ?>;
 
-api("../api/videos.php?status=approved").then(data => {
-    if (!data || data.length === 0) {
-        emptyMsg.style.display = "block";
-        return;
-    }
-    allVideos = data;
+if (!allVideos || allVideos.length === 0) {
+    emptyMsg.style.display = "block";
+} else {
     renderPage(1);
     renderPagination();
-});
+}
 
 function renderPage(page) {
     currentPage = page;
@@ -173,7 +178,7 @@ function renderPage(page) {
         videosDiv.innerHTML += `
         <div class="card" onclick="openModal(
             '${esc(v.title)}',
-            '${v.file_url}',
+            '${encodeURIComponent(v.file_url)}',
             '${esc(v.description || "")}'
         )">
             <div class="thumb"></div>
@@ -195,11 +200,11 @@ function renderPagination() {
     }
 }
 
-/* ✅ STREAM FROM C:/xampp/htdocs/haule/uploads/videos */
+/* ✅ STREAM FROM SERVER */
 function openModal(title, file, desc) {
     mTitle.innerText = title;
     mDesc.innerText = desc;
-    playerSrc.src = "?stream=" + encodeURIComponent(file);
+    playerSrc.src = "?stream=" + file;
     player.load();
     modal.style.display = "flex";
 }
